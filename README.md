@@ -3,7 +3,7 @@
 Static e-commerce site for পিঠাঘর (Pithaghar). No server/database needed.
 Orders go to WhatsApp **01907-034292** with full order details.
 Payment: Cash on Delivery, bKash, Nagad (manual — customer sends to 01907-034292).
-Delivery: Dhaka ৳80, outside Dhaka ৳100, free when cart has only combo packs.
+Delivery: Dhaka ৳80, outside Dhaka ৳10, free when cart has only combo packs.
 
 ## Files
 - `index.html` — page structure
