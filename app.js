@@ -1,6 +1,5 @@
 // পিঠাঘর store app — cart/checkout logic. দাম বদলাতে products.js দেখুন।
 // একই পিঠার হাফ কেজি / ১ কেজি এক কার্ডে — variants অপশন থেকে বেছে নিন।
-const WA = '8801907034292';
 const bn = n => '৳' + Number(n).toLocaleString('en-IN');
 let cart = {};
 try { cart = JSON.parse(localStorage.getItem('pithaghar_cart') || '{}'); } catch (e) { cart = {}; }
@@ -153,19 +152,41 @@ function updateTotals() {
 }
 document.querySelectorAll('input[name=area]').forEach(r => r.onchange = updateTotals);
 
-$('coForm').onsubmit = e => {
+$('coForm').onsubmit = async e => {
   e.preventDefault();
   const pay = document.querySelector('input[name=pay]:checked').value;
-  const sub = subtotal(), del = deliveryFee(area());
-  const lines = [
-    'আসসালামু আলাইকুম, পিঠাঘর থেকে অর্ডার করতে চাই।', '',
-    ...cartList().map(({ p, v, q }) => `• ${p.name} (${v.label}) × ${q} = ${bn(v.price * q)}`),
-    '', `পণ্যের দাম: ${bn(sub)}`,
-    `ডেলিভারি চার্জ: ${del === 0 ? 'ফ্রি' : bn(del)} (${area() === 'dhaka' ? 'ঢাকার ভিতরে' : 'ঢাকার বাইরে'})`,
-    `সর্বমোট: ${bn(sub + del)}`, `পেমেন্ট: ${pay}`, '',
-    `নাম: ${$('coName').value}`, `মোবাইল: ${$('coMobile').value}`, `ঠিকানা: ${$('coAddress').value}`
-  ];
-  window.open(`https://wa.me/${WA}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+  const order = {
+    name: $('coName').value.trim(), mobile: $('coMobile').value.trim(),
+    address: $('coAddress').value.trim(), area: area(), payment: pay,
+    items: cartList().map(({ p, v, q }) => ({ id: p.id, name: p.name, variant: v.label, price: v.price, qty: q, freeDelivery: !!p.freeDelivery }))
+  };
+  if (!order.name || !/^01[3-9]\d{8}$/.test(order.mobile.replace(/[\s-]/g,'')) || !order.address || !order.items.length) {
+    toast('নাম, সঠিক মোবাইল নম্বর ও ঠিকানা দিন'); return;
+  }
+  const btn = $('coSubmit'); btn.disabled = true; btn.textContent = 'অর্ডার জমা হচ্ছে…';
+  try {
+    let orderId;
+    if (typeof ORDER_ENDPOINT !== 'undefined' && ORDER_ENDPOINT) {
+      const res = await fetch(ORDER_ENDPOINT, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(order) });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'অর্ডার জমা হয়নি');
+      orderId = data.order_id;
+    } else {
+      // Static preview: অর্ডার এই ব্রাউজারেই জমা (demo) — live PHP site-এ server-এ যাবে
+      const saved = JSON.parse(localStorage.getItem('pithaghar_orders') || '[]');
+      orderId = 'DEMO-' + (saved.length + 1);
+      saved.push({ order_id: orderId, ...order, total: subtotal() + deliveryFee(area()), date: new Date().toISOString() });
+      localStorage.setItem('pithaghar_orders', JSON.stringify(saved));
+    }
+    cart = {}; saveCart(); renderCart();
+    $('coSuccess').hidden = false;
+    $('coSuccess').innerHTML = '✅ <b>অর্ডার জমা হয়েছে!</b> অর্ডার নম্বর: <b>' + orderId + '</b><br>আমরা ফোন করে নিশ্চিত করবো। ধন্যবাদ!';
+    $('coNote').hidden = true; btn.textContent = 'অর্ডার জমা হয়েছে ✅';
+    toast('অর্ডার জমা হয়েছে ✅');
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'অর্ডার জমা দিন';
+    toast(err.message || 'সমস্যা হয়েছে, আবার চেষ্টা করুন');
+  }
 };
 
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').hidden = true);
